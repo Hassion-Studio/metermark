@@ -1,10 +1,13 @@
 /**
  * List-price table, USD per million tokens.
- * Sources (verified 2026-09-02):
+ * Sources (new models verified 2027-01-01):
  *   Anthropic — platform.claude.com/docs/en/about-claude/pricing
  *   OpenAI    — developers.openai.com/api/docs/pricing (standard tier)
- * Anthropic cache read is 0.1× base input except Fable 5.1 / Mythos 5.1 (0.025×).
- * OpenAI has no cache-write premium; cached input is 0.1× (0.25–0.5× on 4.x/o-series).
+ * Anthropic cache read is 0.1× base input except Fable / Mythos 5.1 and 5.2 (0.025×) and the 5.5 / 5.6
+ * Opus and Sonnet models (0.05×). Haiku 5.5 is listed at its price for prompts up to 100K tokens.
+ * OpenAI through GPT-5.x has no cache-write premium here; GPT-6 charges 1.25× / 2.5×.
+ * Its rates are the ones for requests up to 272K input tokens. Codex does not report cache
+ * writes, so its GPT-6 cost is a slight underestimate.
  * Subscription users are not billed per token; we still price at list so spend is
  * comparable across vendors — the record carries cost_basis: "list".
  */
@@ -27,8 +30,19 @@ const P = (input: number, output: number, cacheRead?: number): Price => ({
 /** OpenAI shape: no cache-write premium, explicit cached-input price. */
 const O = (input: number, cached: number, output: number): Price => ({ input, cache_write_5m: input, cache_write_1h: input, cache_read: cached, output });
 
+/** GPT-6 shape: cache writes cost 1.25× input for 30 minutes and 2.5× for 12 hours. */
+const G = (input: number, output: number, cached: number): Price => ({ ...P(input, output, cached), cache_write_1h: input * 2.5 });
+
 export const PRICES: Record<string, Price> = {
   // OpenAI
+  "gpt-6.3-astra": G(8, 40, 0.4),
+  "gpt-6.2-astra": G(8, 40, 0.4),
+  "gpt-6-astra": G(10, 50, 1),
+  "gpt-6.2-sol": G(2, 10, 0.1),
+  "gpt-6.1-sol": G(2, 10, 0.1),
+  "gpt-6-sol": G(2, 10, 0.2),
+  "gpt-6.1-terra": G(1, 5, 0.05),
+  "gpt-6-luna": G(0.1, 0.5, 0.01),
   "gpt-5.6-sol": O(4, 0.4, 20),
   "gpt-5.6-terra": O(2, 0.2, 12),
   "gpt-5.6-luna": O(0.2, 0.02, 1.2),
@@ -49,6 +63,13 @@ export const PRICES: Record<string, Price> = {
   "o3": O(2, 0.5, 8),
   "o4-mini": O(1.1, 0.275, 4.4),
   // Anthropic
+  "claude-fable-5-2": P(8, 40, 0.2),
+  "claude-mythos-5-2": P(8, 40, 0.2),
+  "claude-opus-5-6": P(4, 20, 0.2),
+  "claude-opus-5-5": P(4, 20, 0.2),
+  "claude-sonnet-5-6": P(2, 10, 0.1),
+  "claude-sonnet-5-5": P(2, 10, 0.1),
+  "claude-haiku-5-5": P(0.1, 0.5, 0.01),
   "claude-fable-5-1": P(10, 50, 0.25),
   "claude-mythos-5-1": P(10, 50, 0.25),
   "claude-fable-5": P(10, 50),
@@ -69,6 +90,10 @@ export const PRICES: Record<string, Price> = {
 };
 
 const FAST_MODE: Record<string, Price> = {
+  "claude-fable-5-2": P(16, 80, 0.4),
+  "claude-mythos-5-2": P(16, 80, 0.4),
+  "claude-opus-5-6": P(8, 40, 0.4),
+  "claude-opus-5-5": P(8, 40, 0.4),
   "claude-opus-5": P(10, 50),
   "claude-opus-4-8": P(10, 50),
 };

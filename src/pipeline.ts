@@ -22,6 +22,7 @@ import { QuotaExceededError, quotaMessage } from "./classify/managed.ts";
 import { NotSignedInError, fmtQuota } from "./api.ts";
 import { authSource, endpointUrl } from "./auth.ts";
 import { syncUp, type SyncResult } from "./sync.ts";
+import { repriceSessions } from "./reprice.ts";
 import { identityRules, loadIdentityMap, personOf, resolveIdentity, type IdentityRules } from "./identity.ts";
 import { effectiveConfig, readState } from "./config.ts";
 import { applyAutomation, applyAutomationPass } from "./automation.ts";
@@ -199,6 +200,8 @@ export async function importSessions(db: Database, o: ImportOptions): Promise<Im
       for (const h of stale) log(`  ↳ ${h.n} ${row.label.split(" · ")[0]} session(s) keep ${h.user_email} (identity is frozen at first import; --reattribute to overwrite)`);
     }
   }
+  const repriced = repriceSessions(db);
+  if (repriced) log(`  ↳ ${repriced} session(s) priced now that their model has a list price`);
   applyAutomationPass(db, mapping);
   applyWorkAttributionPass(db, mapping);
   if (cdb) {
