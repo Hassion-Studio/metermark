@@ -1,0 +1,27 @@
+{
+  "_note": "Sample Cursor Admin API responses for `poll --fixture` — three teammates over three days. Shapes mirror POST /teams/daily-usage-data and /teams/filtered-usage-events.",
+  "daily": {
+    "data": [
+      { "date": 1788134400000, "email": "dana@example.com", "isActive": true, "totalLinesAdded": 412, "totalLinesDeleted": 96, "totalAccepts": 31, "totalRejects": 6, "totalTabsShown": 210, "totalTabsAccepted": 88, "composerRequests": 14, "chatRequests": 3, "agentRequests": 9, "mostUsedModel": "claude-4.6-opus-high-thinking", "clientVersion": "1.7.2" },
+      { "date": 1788220800000, "email": "dana@example.com", "isActive": true, "totalLinesAdded": 128, "totalLinesDeleted": 40, "totalAccepts": 12, "totalRejects": 2, "totalTabsShown": 96, "totalTabsAccepted": 41, "composerRequests": 6, "chatRequests": 1, "agentRequests": 4, "mostUsedModel": "claude-4.6-opus-high-thinking", "clientVersion": "1.7.2" },
+      { "date": 1788134400000, "email": "alice@example.com", "isActive": true, "totalLinesAdded": 890, "totalLinesDeleted": 233, "totalAccepts": 64, "totalRejects": 11, "totalTabsShown": 502, "totalTabsAccepted": 240, "composerRequests": 22, "chatRequests": 8, "agentRequests": 17, "mostUsedModel": "gpt-5.5", "clientVersion": "1.7.2" },
+      { "date": 1788220800000, "email": "alice@example.com", "isActive": true, "totalLinesAdded": 610, "totalLinesDeleted": 145, "totalAccepts": 47, "totalRejects": 9, "totalTabsShown": 388, "totalTabsAccepted": 171, "composerRequests": 18, "chatRequests": 4, "agentRequests": 12, "mostUsedModel": "gpt-5.5", "clientVersion": "1.7.2" },
+      { "date": 1788307200000, "email": "alice@example.com", "isActive": true, "totalLinesAdded": 301, "totalLinesDeleted": 77, "totalAccepts": 25, "totalRejects": 4, "totalTabsShown": 199, "totalTabsAccepted": 90, "composerRequests": 9, "chatRequests": 2, "agentRequests": 6, "mostUsedModel": "claude-4.6-sonnet", "clientVersion": "1.7.2" },
+      { "date": 1788220800000, "email": "bob@example.com", "isActive": true, "totalLinesAdded": 55, "totalLinesDeleted": 12, "totalAccepts": 5, "totalRejects": 3, "totalTabsShown": 340, "totalTabsAccepted": 62, "composerRequests": 2, "chatRequests": 6, "agentRequests": 0, "mostUsedModel": "default", "clientVersion": "1.6.9" }
+    ]
+  },
+  "events": {
+    "totalUsageEventsCount": 8,
+    "pagination": { "numPages": 1 },
+    "usageEvents": [
+      { "timestamp": 1788164400000, "model": "claude-4.6-opus-high-thinking", "kind": "composer", "userEmail": "dana@example.com", "tokenUsage": { "inputTokens": 184000, "outputTokens": 22100, "cacheReadTokens": 1210000, "cacheWriteTokens": 96000, "totalCents": 412 } },
+      { "timestamp": 1788169200000, "model": "claude-4.6-opus-high-thinking", "kind": "agent", "userEmail": "dana@example.com", "tokenUsage": { "inputTokens": 96000, "outputTokens": 14800, "cacheReadTokens": 780000, "cacheWriteTokens": 41000, "totalCents": 238 } },
+      { "timestamp": 1788252000000, "model": "claude-4.6-opus-high-thinking", "kind": "composer", "userEmail": "dana@example.com", "tokenUsage": { "inputTokens": 61000, "outputTokens": 9800, "cacheReadTokens": 340000, "cacheWriteTokens": 18000, "totalCents": 141 } },
+      { "timestamp": 1788166200000, "model": "gpt-5.5", "kind": "agent", "userEmail": "alice@example.com", "tokenUsage": { "inputTokens": 402000, "outputTokens": 58000, "cacheReadTokens": 2400000, "cacheWriteTokens": 130000, "totalCents": 903 } },
+      { "timestamp": 1788249600000, "model": "gpt-5.5", "kind": "agent", "userEmail": "alice@example.com", "tokenUsage": { "inputTokens": 288000, "outputTokens": 41500, "cacheReadTokens": 1750000, "cacheWriteTokens": 94000, "totalCents": 655 } },
+      { "timestamp": 1788336000000, "model": "claude-4.6-sonnet", "kind": "composer", "userEmail": "alice@example.com", "tokenUsage": { "inputTokens": 121000, "outputTokens": 18900, "cacheReadTokens": 560000, "cacheWriteTokens": 33000, "totalCents": 187 } },
+      { "timestamp": 1788255600000, "model": "default", "kind": "chat", "userEmail": "bob@example.com", "tokenUsage": { "inputTokens": 8400, "outputTokens": 2100, "cacheReadTokens": 0, "cacheWriteTokens": 0, "totalCents": 0 } },
+      { "timestamp": 1788257400000, "model": "default", "kind": "chat", "userEmail": "bob@example.com", "tokenUsage": { "inputTokens": 5100, "outputTokens": 1600, "cacheReadTokens": 0, "cacheWriteTokens": 0, "totalCents": 0 } }
+    ]
+  }
+}

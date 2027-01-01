@@ -1,0 +1,44 @@
+{
+  "name": "@metermark/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Metermark server: dashboard, API, MCP and classification",
+  "scripts": {
+    "dev": "next dev",
+    "build": "bun run scripts/prebuild-migrate.ts && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run db/migrate.ts",
+    "db:studio": "drizzle-kit studio",
+    "seed:demo": "bun run scripts/seed-demo.ts",
+    "delete-org": "bun run scripts/delete-org.ts",
+    "set-password": "bun run scripts/set-password.ts",
+    "emails": "bun run scripts/emails.ts",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.123.0",
+    "@metermark/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "drizzle-orm": "^0.44",
+    "jose": "^6",
+    "marked": "^15",
+    "next": "^16.3.4",
+    "pg": "^8.16",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@lobehub/icons-static-svg": "^1.94.0",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "simple-icons": "16.29.0",
+    "typescript": "^5.9",
+    "@types/bun": "^1.4.0",
+    "@types/pg": "^8",
+    "drizzle-kit": "^0.31"
+  }
+}

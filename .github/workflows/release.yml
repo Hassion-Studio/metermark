@@ -1,0 +1,120 @@
+# Publishes the agent for every supported platform when a version tag is pushed:
+#   git tag v0.1.4 && git push origin v0.1.4
+#
+# Three build runners, one publish step (scripts/release.ts):
+#   macos-latest    darwin-arm64, darwin-x64 (ad-hoc signed; Developer ID when the secrets exist) and the
+#                   fleet package Metermark-<version>.pkg (pkgbuild/productbuild are macOS tools)
+#   ubuntu-latest   linux-x64
+#   windows-latest  windows-x64 (the icon and version resources can only be stamped on Windows) and the
+#                   fleet package Metermark-<version>.msi (WiX v5 via `dotnet tool install --global wix --version 5.0.2`)
+# The publish job gathers the three artifact sets under dist/release/<version>/, writes the manifest and
+# creates the GitHub release. No secret is needed.
+#
+# Run by hand (workflow_dispatch) it only builds: every target comes out as its own artifact
+# (metermark-<target>), so a release signed on a Mac can `gh run download` the Windows and Linux builds
+# and publish everything together with `bun run release --publish`.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build (defaults to package.json); the assets land under dist/release/<version>
+        required: false
+        type: string
+jobs:
+  build:
+    name: build (${{ matrix.targets }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            targets: darwin-arm64,darwin-x64,darwin-pkg
+          - os: ubuntu-latest
+            targets: linux-x64
+          - os: windows-latest
+            targets: windows-x64,windows-msi
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - name: Version must match the tag
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          test "$pkg" = "$tag" || { echo "package.json is $pkg but the tag is $tag"; exit 1; }
+      - name: Which version
+        id: v
+        shell: bash
+        run: |
+          v="${{ inputs.version }}"
+          [ -n "$v" ] || v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "building $v"
+      - name: WiX (Windows fleet package)
+        if: runner.os == 'Windows'
+        continue-on-error: true # the release ships without the .msi rather than failing on the packager
+        shell: bash
+        # pinned: WiX v7+ refuses to build until the Open Source Maintenance Fee EULA is accepted (WIX7015)
+        run: dotnet tool install --global wix --version 5.0.2 && wix --version
+      - name: Build
+        shell: bash
+        run: bun run release --build ${{ matrix.targets }} --version ${{ steps.v.outputs.version }}
+      - name: What was built
+        shell: bash
+        run: ls -la "dist/release/${{ steps.v.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.os }}
+          path: dist/release
+          if-no-files-found: error
+          retention-days: 7
+      # One artifact per Windows target, so a Mac-side publish can pick exactly what it needs.
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: metermark-windows-x64
+          path: |
+            dist/release/${{ steps.v.outputs.version }}/metermark-windows-x64.exe
+            dist/release/${{ steps.v.outputs.version }}/metermark-windows-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: metermark-windows-msi
+          path: |
+            dist/release/${{ steps.v.outputs.version }}/Metermark-${{ steps.v.outputs.version }}.msi
+            dist/release/${{ steps.v.outputs.version }}/Metermark-${{ steps.v.outputs.version }}.msi.sha256
+          if-no-files-found: warn # WiX may be unavailable; the release then ships without the .msi
+          retention-days: 30
+
+  publish:
+    name: publish
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist/release
+          merge-multiple: true
+      - name: What was built
+        run: find dist/release -type f | sort
+      - run: bun run release --publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metermark-release-${{ github.ref_name }}
+          path: dist/release
+          retention-days: 30

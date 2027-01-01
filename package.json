@@ -1,0 +1,41 @@
+{
+  "name": "metermark",
+  "version": "0.2.0",
+  "description": "Metermark — AI usage intelligence. Know what your AI spend buys.",
+  "type": "module",
+  "bin": {
+    "metermark": "./src/cli.ts"
+  },
+  "scripts": {
+    "metermark": "bun run src/cli.ts",
+    "import": "bun run src/cli.ts import",
+    "classify": "bun run src/cli.ts classify",
+    "serve": "bun run src/cli.ts serve",
+    "typecheck": "bunx tsc --noEmit && bun run --cwd packages/core typecheck && bun run --cwd site typecheck",
+    "site:dev": "bun run --cwd site dev",
+    "site:build": "bun run --cwd site build",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:generate": "bun run --cwd site db:generate",
+    "db:migrate": "bun run --cwd site db:migrate",
+    "seed:demo": "bun run --cwd site seed:demo",
+    "test": "bun run --cwd site test",
+    "build:agent": "bun build --compile src/cli.ts --outfile dist/metermark",
+    "release": "bun run scripts/release.ts",
+    "icon": "bun run scripts/icon.ts",
+    "msi": "bun run scripts/msi.ts",
+    "smoke": "bun run scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.123.0",
+    "@metermark/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "typescript": "^7.0.2"
+  },
+  "workspaces": [
+    "packages/*",
+    "site"
+  ]
+}

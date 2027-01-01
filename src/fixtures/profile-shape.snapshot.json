@@ -1,0 +1,244 @@
+{
+  "profile_version": 3,
+  "derived": {
+    "session_id": "0f0f0f0f-0000-4000-8000-000000000001",
+    "source": "claude-code-local",
+    "vendor": "anthropic",
+    "user_email": "ada@test.example",
+    "user_id": null,
+    "org_id": null,
+    "team": null,
+    "started_at": "2026-08-20T10:00:01.000Z",
+    "ended_at": "2026-08-20T10:00:22.000Z",
+    "duration_s": 21,
+    "active_ms": 12000,
+    "human_turns": 4,
+    "assistant_turns": 9,
+    "harness": "claude-code",
+    "surface": "cli",
+    "auth_mode": "oauth",
+    "app_version": "2.1.270",
+    "agent_version": null,
+    "profile_version": null,
+    "models": {
+      "claude-fable-5": {
+        "requests": 9,
+        "input": 45,
+        "output": 5170,
+        "cache_write_5m": 0,
+        "cache_write_1h": 0,
+        "cache_read": 211355,
+        "cost_usd": 0.470305
+      },
+      "claude-haiku-4-5": {
+        "requests": 1,
+        "input": 5,
+        "output": 200,
+        "cache_write_5m": 0,
+        "cache_write_1h": 0,
+        "cache_read": 7995,
+        "cost_usd": 0.0018045
+      }
+    },
+    "primary_model": "claude-fable-5",
+    "input_tokens": 50,
+    "output_tokens": 5370,
+    "cache_write_tokens": 0,
+    "cache_read_tokens": 219350,
+    "cost_usd": 0.47210949999999996,
+    "cost_basis": "list",
+    "api_requests": 10,
+    "tool_calls": 7,
+    "tools": {
+      "Edit": 4,
+      "Write": 1,
+      "Bash": 1,
+      "mcp__linear__create_issue": 1
+    },
+    "subagent_count": 1,
+    "subagent_cost_usd": 0.0018044999999999867,
+    "thinking": {
+      "unmeasured": 0,
+      "regimes": {
+        "claude-fable-5|high": {
+          "invocations": 5,
+          "zero": 4,
+          "tokens": 900,
+          "max": 900,
+          "hist": {
+            "39": 1
+          },
+          "turns": 2,
+          "turn_zero": 1,
+          "turn_max": 900,
+          "turn_hist": {
+            "39": 1
+          },
+          "frag": {
+            "9": [
+              1,
+              900,
+              900,
+              2,
+              1
+            ]
+          },
+          "input": {
+            "9": {
+              "turns": 1,
+              "zero": 1,
+              "incoming": 880,
+              "thinking": 0,
+              "hist": {}
+            }
+          }
+        },
+        "claude-fable-5|xhigh": {
+          "invocations": 3,
+          "zero": 1,
+          "tokens": 3250,
+          "max": 3000,
+          "hist": {
+            "31": 1,
+            "46": 1
+          },
+          "turns": 1,
+          "turn_zero": 0,
+          "turn_max": 3250,
+          "turn_hist": {
+            "46": 1
+          },
+          "frag": {
+            "11": [
+              1,
+              3250,
+              3000,
+              3,
+              2
+            ]
+          },
+          "input": {
+            "10": {
+              "turns": 1,
+              "zero": 0,
+              "incoming": 1690,
+              "thinking": 3250,
+              "hist": {
+                "46": 1
+              }
+            }
+          }
+        },
+        "claude-fable-5|medium": {
+          "invocations": 1,
+          "zero": 0,
+          "tokens": 40,
+          "max": 40,
+          "hist": {
+            "21": 1
+          },
+          "turns": 1,
+          "turn_zero": 0,
+          "turn_max": 40,
+          "turn_hist": {
+            "21": 1
+          },
+          "frag": {
+            "5": [
+              1,
+              40,
+              40,
+              1,
+              1
+            ]
+          },
+          "input": {
+            "9": {
+              "turns": 1,
+              "zero": 0,
+              "incoming": 610,
+              "thinking": 40,
+              "hist": {
+                "21": 1
+              }
+            }
+          }
+        },
+        "claude-haiku-4-5|high": {
+          "invocations": 1,
+          "zero": 1,
+          "tokens": 0,
+          "max": 0,
+          "hist": {},
+          "turns": 0,
+          "turn_zero": 0,
+          "turn_max": 0,
+          "turn_hist": {},
+          "frag": {}
+        }
+      }
+    },
+    "timeline": {
+      "prompts": [
+        0,
+        4,
+        11,
+        13
+      ],
+      "tools": {
+        "Edit": [
+          1,
+          5,
+          7,
+          21
+        ],
+        "Write": [
+          14
+        ],
+        "Bash": [
+          16
+        ],
+        "mcp__linear__create_issue": [
+          18
+        ]
+      }
+    },
+    "automated": false,
+    "automation_basis": null,
+    "project": "repo",
+    "repo": "repo",
+    "git_branch": "main",
+    "git_remote": null,
+    "languages": {
+      "ts": 4,
+      "md": 1
+    },
+    "intent": null,
+    "intents": [],
+    "topics": [],
+    "work_relatedness": null,
+    "work_confidence": null,
+    "work_basis": null,
+    "label": null,
+    "practice": null,
+    "classifier_model": null,
+    "classifier_confidence": null,
+    "classifier_raw": null,
+    "classified_at": null,
+    "semantic_coverage": "metadata",
+    "labels": {},
+    "taxonomy_version": null,
+    "commits": 0,
+    "pushes": 0,
+    "prs": 0,
+    "files_edited": 2,
+    "lines_added": 0,
+    "lines_removed": 0,
+    "outcomes": {
+      "reviews": 1,
+      "tickets": 1,
+      "decisions": 1
+    },
+    "custom": {}
+  }
+}

@@ -1,0 +1,57 @@
+/* Account pages — the dashboard's .mm vocabulary in one column, no sidebar. Scoped under .mm-single. */
+.mm.mm-single { grid-template-columns: minmax(0, 1fr); }
+.mm-single .mm-topbar-l { align-items: center; gap: 18px; }
+.mm-single .mm-topbar .mm-brand { padding: 0; }
+.mm-acct-nav { display: flex; gap: 2px; }
+.mm-single .mm-acct-nav a { padding: 6px 10px; border-radius: var(--mm-r-btn); font-size: 13.5px; font-weight: 500; color: var(--mm-muted); }
+.mm-single .mm-acct-nav a:hover { background: var(--mm-paper); color: var(--mm-ink); }
+.mm-single .mm-acct-nav a[aria-current="page"] { color: var(--mm-ink); background: var(--mm-accent-tint); }
+.mm-single .mm-main { gap: 16px; max-width: 1000px; }
+.mm-single .mm-sec-head { padding-top: 0; }
+.mm-single .mm-sec-head h2 { font-size: 22px; }
+.mm-single .mm-card a { color: var(--mm-accent); }
+.mm-single .mm-card a:hover { text-decoration: underline; }
+
+/* key/value list */
+.mm-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; font-size: 13.5px; }
+.mm-kv > div { display: contents; }
+.mm-kv dt { color: var(--mm-muted); }
+.mm-kv dd { margin: 0; color: var(--mm-ink); min-width: 0; overflow-wrap: anywhere; }
+
+/* quota */
+.mm-quota { display: flex; flex-direction: column; gap: 8px; }
+.mm-quota-n .num { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.mm-quota-n small { color: var(--mm-muted); font-size: 13px; }
+
+/* API keys */
+.mm-keyform { display: flex; gap: 8px; }
+.mm-single .mm-input { flex: 1; min-width: 0; background: var(--mm-card); border: 1px solid var(--mm-line-2); border-radius: var(--mm-r-input); padding: 8px 12px; font-size: 14px; }
+.mm-single .mm-input:focus { outline: none; border-color: var(--mm-ink); box-shadow: var(--mm-ring); }
+.mm-single .mm-input::placeholder { color: var(--mm-muted); }
+.mm-keybox { border: 1px solid var(--mm-accent); background: var(--mm-accent-tint); border-radius: var(--mm-r-btn); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.mm-keybox-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.mm-keybox-head b { font-weight: 600; }
+.mm-warn { color: var(--mm-accent-deep); font-weight: 500; }
+.mm-keybox-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mm-keybox-key { flex: 1; min-width: 0; background: var(--mm-card); border: 1px solid var(--mm-line); border-radius: 6px; padding: 8px 10px; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.mm-error { color: var(--mm-negative); font-size: 13px; }
+.mm-code { font-family: var(--mm-font-mono); font-size: 12px; background: var(--mm-paper); border: 1px solid var(--mm-line); border-radius: 4px; padding: 1px 5px; }
+.mm-tablewrap { overflow-x: auto; }
+.mm-single .mm-table-static th { cursor: default; position: static; }
+.mm-single .mm-btn-danger { color: var(--mm-negative); }
+.mm-single .mm-btn-danger:hover { background: color-mix(in srgb, var(--mm-negative) 8%, transparent); }
+
+@media (max-width: 640px) {
+  .mm-acct-nav { display: none; }
+  .mm-kv { grid-template-columns: 1fr; gap: 2px 0; }
+  .mm-kv dt { margin-top: 8px; }
+  .mm-keyform { flex-direction: column; }
+}
+
+/* API & MCP panel (settings): two columns of snippets, stacked on narrow screens. */
+.mm-integrate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding: 14px 18px 6px; }
+.mm-integrate h4 { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--mm-muted); margin: 0 0 6px; }
+.mm-integrate .mm-snippet { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 10px; padding: 10px 12px; border-radius: 6px; line-height: 1.5; color: var(--mm-ink); }
+.mm-integrate p { margin: 0 0 12px; line-height: 1.5; }
+.mm-integrate p code { font-family: var(--mm-font-mono); font-size: 12px; }
+@media (max-width: 720px) { .mm-integrate { grid-template-columns: minmax(0, 1fr); } }

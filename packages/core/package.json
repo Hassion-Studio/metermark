@@ -1,0 +1,23 @@
+{
+  "name": "@metermark/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runtime-neutral contract shared by the Metermark agent (src/) and the server (site/): schema, classifier core, wire types.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./classify": "./src/classify.ts",
+    "./wire": "./src/wire.ts",
+    "./thinking": "./src/thinking.ts",
+    "./outcomes": "./src/outcomes.ts",
+    "./dimensions": "./src/dimensions.ts",
+    "./taxonomy.json": "./taxonomy.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "typescript": "^5.9"
+  }
+}

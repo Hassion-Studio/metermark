@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+**/node_modules
+**/.next
+**/.env*
+**/*.db*
+dist
+docs
+fixtures
+config
+src
+scripts
+site/tests

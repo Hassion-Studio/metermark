@@ -1,0 +1,25 @@
+/* The signed-out pages (components/auth/AuthCard.tsx). Tokens come from .mm in dashboard.css. */
+/* `.mm` is the two-column app grid (sidebar + content); this page is a single centred card. */
+.mm.mm-login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px; background: var(--mm-canvas); color: var(--mm-ink); }
+.mm-login-card { width: min(600px, 100%); display: flex; flex-direction: column; gap: 18px; }
+.mm-login-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mm-login-card h1 { font-size: 20px; font-weight: 500; letter-spacing: -0.015em; }
+.mm-login-card p { color: var(--mm-muted); font-size: 13.5px; line-height: 1.5; }
+.mm-login-orgs { display: flex; flex-direction: column; gap: 16px; }
+.mm-login-org h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mm-muted); font-weight: 500; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.mm-login-org form { margin: 0; }
+.mm-login-org form + form { margin-top: 6px; }
+.mm-login-user { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: var(--mm-r-btn); border: 1px solid var(--mm-line); background: var(--mm-card); text-align: left; }
+.mm-login-user:hover { background: var(--mm-paper); }
+.mm-login-user[aria-current="true"] { border-color: var(--mm-accent); background: var(--mm-accent-tint); }
+.mm-login-user b { font-weight: 500; font-size: 13.5px; display: block; }
+.mm-login-user small { color: var(--mm-muted); font-size: 11.5px; }
+.mm-login-user .role { margin-left: auto; }
+.mm-login-card h2 { font-size: 14px; font-weight: 500; border-top: 1px solid var(--mm-line); padding-top: 18px; }
+.mm-auth-form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.mm-auth-form .mm-btn { align-self: flex-start; }
+.mm-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.mm-field > span { font-weight: 500; }
+.mm-field .mm-input { width: 100%; }
+.mm-field small { color: var(--mm-muted); font-size: 12px; }
+.mm-login code { font-family: var(--mm-font-mono); font-size: 12px; background: var(--mm-paper); padding: 1px 5px; border-radius: 4px; }

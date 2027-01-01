@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "intents": [
+    {
+      "label": "build-feature",
+      "description": "Implementing new product functionality: screens, endpoints, flows, integrations."
+    },
+    {
+      "label": "fix-bug",
+      "description": "Diagnosing and fixing defects, regressions, broken behavior, failing tests."
+    },
+    {
+      "label": "refactor",
+      "description": "Restructuring or cleaning up existing code without changing behavior."
+    },
+    {
+      "label": "test-qa",
+      "description": "Writing or running tests, verifying behavior, QA passes, screenshots of the running app."
+    },
+    {
+      "label": "infra-devops",
+      "description": "Deployment, CI/CD, environments, secrets, hosting, databases, migrations, observability."
+    },
+    {
+      "label": "data-analysis",
+      "description": "Querying, exploring, or analyzing data; metrics, dashboards, SQL, spreadsheets."
+    },
+    {
+      "label": "research",
+      "description": "Investigating options, reading docs, competitive or market research, evaluating tools or vendors."
+    },
+    {
+      "label": "writing-docs",
+      "description": "Writing prose: documentation, README, blog posts, emails, resumes, pitches, marketing copy."
+    },
+    {
+      "label": "product-planning",
+      "description": "Specs, roadmaps, prioritization, strategy, business modeling, positioning, pricing."
+    },
+    {
+      "label": "design",
+      "description": "Visual/UI/UX design, mockups, branding, graphics, video or audio editing."
+    },
+    {
+      "label": "ops-admin",
+      "description": "Account setup, configuration, tooling setup, environment housekeeping, routine admin."
+    },
+    {
+      "label": "learning",
+      "description": "Asking to understand a concept, codebase, or tool; explanations and tutorials."
+    },
+    {
+      "label": "other",
+      "description": "Does not fit any category above."
+    }
+  ],
+  "work_definition": "Work means activity on behalf of the person's employer or company: its products, repositories, customers, planning, documentation, and operations. Personal means positive evidence of something else: hobbies, family, personal media, personal finances, unrelated side projects. Unattributed means the prompts do not place the session either way. When an organization supplies its name, products, and signals (see `company`), 'work' means that organization's work.",
+  "examples": []
+}

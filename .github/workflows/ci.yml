@@ -1,0 +1,169 @@
+# CI for the Metermark monorepo; docs/development.md says how to run the same checks locally.
+#
+#   typecheck    tsc across root (agent), packages/core, and site
+#   test         root `bun test` (src/**/*.test.ts) + the site suite against a Postgres 17 service
+#   privacy      site/tests/privacy.test.ts on its own, so a privacy failure is unmistakable in
+#                the PR checks
+#   build-agent  bun build --compile → dist/metermark, uploaded as an artifact
+#   upgrade-chain the agent from the merge base builds a store, the agent from the branch opens it:
+#                re-derivation, label/identity preservation, re-sync (scripts/upgrade-chain.ts)
+#   build-site   next build with DATABASE_URL on the service DB and MODEL_BACKEND=mock
+#   docker       the image in Dockerfile builds, starts against an empty database, and answers
+#
+# The privacy job runs the same test file the `test` job runs; the duplication is deliberate.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  MODEL_BACKEND: mock
+  DATABASE_URL: postgres://metermark:metermark@localhost:5432/metermark
+
+jobs:
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - run: bun run typecheck
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: metermark
+          POSTGRES_PASSWORD: metermark
+          POSTGRES_DB: metermark
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U metermark"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - name: Migrate
+        run: bun run --cwd site db:migrate
+      - name: Agent tests (src/**/*.test.ts)
+        run: bun test --pass-with-no-tests
+      - name: Site tests
+        run: bun run --cwd site test
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+
+  privacy:
+    name: privacy
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: metermark
+          POSTGRES_PASSWORD: metermark
+          POSTGRES_DB: metermark
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U metermark"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - name: Migrate
+        run: bun run --cwd site db:migrate
+      - name: Privacy test
+        run: bun test tests/privacy.test.ts
+        working-directory: site
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          # lets the test `docker exec` pg_dump inside the postgres:17 service container
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+
+  build-agent:
+    name: build-agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - run: bun run build:agent
+      - name: Smoke
+        run: ./dist/metermark --version && ./dist/metermark | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metermark-${{ runner.os }}-${{ runner.arch }}
+          path: dist/metermark
+          if-no-files-found: error
+          retention-days: 14
+
+  upgrade-chain:
+    name: upgrade-chain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/bun-install
+      - name: Build the agent from this branch
+        run: bun build --compile src/cli.ts --outfile /tmp/mm-new --define METERMARK_VERSION='"ci-branch"'
+      - name: Build the agent from the merge base
+        run: |
+          base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD~1)
+          git worktree add /tmp/base "$base"
+          cd /tmp/base && bun install --frozen-lockfile && bun build --compile src/cli.ts --outfile /tmp/mm-old --define METERMARK_VERSION='"ci-base"'
+      - name: Upgrade chain
+        run: bun run scripts/upgrade-chain.ts --old /tmp/mm-old --new /tmp/mm-new
+
+  build-site:
+    name: build-site
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: metermark
+          POSTGRES_PASSWORD: metermark
+          POSTGRES_DB: metermark
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U metermark"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - name: next build (prebuild-migrate runs against the service DB)
+        run: bun run --cwd site build
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack the way docs/self-hosting.md does
+        run: |
+          printf 'AUTH_SECRET=%s\nMODEL_BACKEND=mock\n' "$(openssl rand -hex 32)" > .env
+          docker compose up -d --build --wait --wait-timeout 300
+      - uses: ./.github/actions/bun-install
+      - name: Smoke
+        run: bun run smoke http://localhost:3000
+      - if: failure()
+        run: docker compose logs --no-color | tail -200

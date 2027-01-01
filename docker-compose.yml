@@ -1,0 +1,40 @@
+# Metermark and its database. Put your settings in .env (see .env.example), then:
+#
+#   docker compose up -d --build
+#
+# Both ports are published on this machine only. docs/self-hosting.md covers putting the server behind
+# a domain. Developers start just the database with `bun run db:up`.
+name: metermark
+services:
+  server:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://metermark:metermark@postgres:5432/metermark
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:${METERMARK_PORT:-3000}}
+    ports:
+      - "${METERMARK_BIND:-127.0.0.1}:${METERMARK_PORT:-3000}:3000"
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: metermark
+      POSTGRES_PASSWORD: metermark
+      POSTGRES_DB: metermark
+    ports:
+      - "127.0.0.1:${METERMARK_DB_PORT:-5499}:5432"
+    volumes:
+      - metermark-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metermark"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  metermark-pg:

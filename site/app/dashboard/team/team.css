@@ -1,0 +1,33 @@
+/* /dashboard/team — the account pages' single-column vocabulary (account.css) plus a roster. */
+.mm-team .mm-notice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 1px solid var(--mm-line); border-radius: var(--mm-r-btn); background: var(--mm-paper-2); font-size: 13px; color: var(--mm-ink-2); line-height: 1.5; }
+.mm-team .mm-notice i { width: 8px; height: 8px; border-radius: 50%; background: var(--mm-silver); flex: none; margin-top: 5px; }
+.mm-team .mm-notice-ok { border-color: var(--mm-green); background: var(--mm-green-tint); color: var(--mm-ink); }
+.mm-team .mm-notice-ok i { background: var(--mm-green); }
+.mm-team .mm-notice-err { border-color: var(--mm-negative); color: var(--mm-ink); }
+.mm-team .mm-notice-err i { background: var(--mm-negative); }
+.mm-team .mm-notice a { color: var(--mm-accent); font-weight: 500; }
+.mm-team-link { font-family: var(--mm-font-mono); font-size: 12px; background: var(--mm-card); border: 1px solid var(--mm-line); border-radius: 4px; padding: 2px 6px; overflow-wrap: anywhere; user-select: all; }
+
+.mm-team-person { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.mm-team-person b { display: block; font-weight: 500; font-size: 13.5px; line-height: 1.25; }
+.mm-team-person small { display: block; color: var(--mm-muted); font-size: 11.5px; margin-top: 2px; }
+.mm-team .mm-badge.role { text-transform: none; }
+.mm-team .mm-table td { vertical-align: middle; }
+.mm-team .mm-table tr.mm-team-settled td { color: var(--mm-muted); }
+
+.mm-select { background: var(--mm-card); border: 1px solid var(--mm-line-2); border-radius: var(--mm-r-input); padding: 6px 28px 6px 10px; font-size: 13px; color: var(--mm-ink); appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--mm-muted) 50%), linear-gradient(135deg, var(--mm-muted) 50%, transparent 50%); background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+.mm-select:focus { outline: none; border-color: var(--mm-ink); box-shadow: var(--mm-ring); }
+.mm-select:disabled { opacity: 0.6; }
+
+.mm-team-form { display: flex; flex-direction: column; gap: 8px; }
+.mm-team-form .mm-input { width: 100%; }
+.mm-team-gate { display: flex; flex-direction: column; gap: 10px; }
+.mm-team-gate .mm-btn { align-self: flex-start; }
+.mm-team-confirm { display: inline-flex; gap: 6px; align-items: center; }
+.mm .mm-btn-xs { padding: 4px 10px; font-size: 12px; }
+
+.mm-team-status-pending i { background: var(--mm-orange); }
+.mm-team-status-accepted i { background: var(--mm-green); }
+.mm-team-status-revoked i, .mm-team-status-expired i { background: var(--mm-silver); }
+
+@media (max-width: 720px) { .mm-team-person small { display: none; } }

@@ -1,0 +1,5 @@
+# Root `bun test` covers the agent only (src/**/*.test.ts). The site's tests need its own
+# tsconfig paths (`@/`), so they run from that workspace: `bun run --cwd site test`.
+# CI passes --pass-with-no-tests so an empty src/ suite is not a failure.
+[test]
+root = "src"

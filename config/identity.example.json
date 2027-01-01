@@ -1,0 +1,5 @@
+{
+  "people": [
+    { "person": "Dana", "canonical": "dana@acme.example", "emails": ["dana@home.example"], "team": "web" }
+  ]
+}

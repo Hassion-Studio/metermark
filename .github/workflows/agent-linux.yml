@@ -1,0 +1,59 @@
+# The Linux agent, run on Linux. Nothing else in CI executes the compiled agent on the platform it is
+# published for, so this workflow builds the
+# linux-x64 binary with the release flags and drives it on a fresh home on two Ubuntu LTS releases:
+# every command a person runs (setup without a terminal, run on an empty machine with the endpoint
+# unreachable, schedule / pause / resume through systemd --user, uninstall), the managed configuration
+# files, and the shell installer against a local stand-in
+# for a server (scripts/serve-release.ts). scripts/ci/agent-linux.sh holds the steps.
+name: agent-linux
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "site/lib/install/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/agent-linux.yml"
+      - ".github/actions/**"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "site/lib/install/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/agent-linux.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent:
+    name: agent (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+      - name: Which Ubuntu, which systemd
+        run: |
+          . /etc/os-release && echo "$PRETTY_NAME"
+          systemctl --version | head -1
+          systemctl --user show-environment >/dev/null 2>&1 && echo "user manager: yes" || echo "user manager: no (expected on a runner)"
+      - name: Build linux-x64 with the release flags
+        run: bun run release --build linux-x64 --version 0.0.0-ci
+      - name: Exercise the agent on a fresh home
+        run: scripts/ci/agent-linux.sh agent dist/release/0.0.0-ci/metermark-linux-x64
+      - name: The shell installer against a local server
+        run: |
+          bun run scripts/serve-release.ts --dir dist/release/0.0.0-ci --port 8765 &
+          timeout 30 sh -c 'until curl -fsS http://127.0.0.1:8765/download/manifest.json >/dev/null; do sleep 1; done'
+          METERMARK_SITE=http://127.0.0.1:8765 scripts/ci/agent-linux.sh installer

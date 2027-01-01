@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy to config/mapping.json. Rules for the agent when it runs from this checkout. First match wins. `match` is a substring or /regex/ tested against the session's working directory. `automated: true` marks sessions from that directory as job-driven (cron, CI), which keeps them out of per-person views.",
+  "version": 1,
+  "projects": [
+    { "match": "/dev/storefront", "project": "Storefront", "team": "web" },
+    { "match": "/ci-runner", "project": "CI", "team": null, "automated": true }
+  ],
+  "work": {
+    "_comment": "What counts as work, decided before any model call. `orgs` match the git remote, `roots` the working directory, `domains` the login email.",
+    "orgs": ["acme"],
+    "roots": ["/dev/"],
+    "domains": ["acme.example"]
+  },
+  "personal": { "roots": ["/hobby/"] }
+}

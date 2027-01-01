@@ -1,0 +1,371 @@
+# The Windows agent, exercised on a real Windows runner — site/content/docs/self-install.md ("Windows"),
+# mdm.md ("Microsoft Intune (Windows)"), agent-config.md ("Windows registry").
+#
+# Builds metermark.exe from source with the icon and version resources (only possible on Windows), then
+# drives it the way a user, a scheduled task, a fleet tool and the installers do:
+#
+#   console      --version, --help, status on a fresh profile; setup with nobody at a terminal must
+#                explain and leave rather than sit on a browser sign-in nobody can confirm
+#   schedule     schtasks creates "Metermark Agent" (per user, every 15 minutes, no window); `run` on
+#                an empty machine exits 0 with no requests (the endpoint is a closed port); the task
+#                itself is fired with schtasks /Run; pause/resume flip the task; uninstall removes it
+#   policy       registry values under HKCU\SOFTWARE\Policies\Metermark show as managed; HKLM wins
+#   update       a manifest from a local server offers the running build as a newer version; the
+#                running .exe is moved aside to .old and swapped, twice
+#   installer    install.ps1 parses, installs under Windows PowerShell 5.1 (file form) and pwsh
+#                (`irm | iex` form) from the local server, verifies the checksum, edits the user PATH,
+#                does not `exit` the caller's session, and its setup hand-off cannot hang
+#   MSI          WiX builds Metermark-<version>.msi; msiexec installs it silently (program, machine PATH,
+#                Active Setup), the Active Setup stub creates the task from %ProgramFiles% (a path with a
+#                space), and the silent uninstall removes what it put there
+#
+# scripts/serve-release.ts stands in for a server's /download routes.
+name: agent-windows
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - scripts/**
+      - site/lib/install/**
+      - package.json
+      - bun.lock
+      - .github/workflows/agent-windows.yml
+      - .github/actions/**
+  workflow_dispatch:
+
+concurrency:
+  group: agent-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Nothing listens here: every console run below must be idle or give up fast, never hang.
+      CLOSED_ENDPOINT: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bun-install
+
+      - name: Unit tests that pin the Windows branches, on Windows itself
+        # managed.test.ts pins macOS plist paths with forward slashes and stays on the Linux runner
+        run: bun test src/windows.test.ts
+
+      - name: WiX (dotnet tool, pinned — v7 and later require the Open Source Maintenance Fee EULA)
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix --version
+
+      - name: Build metermark.exe (icon + version resources) and the MSI
+        run: |
+          bun run release --build windows-x64,windows-msi
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $exe = "dist/release/$v/metermark-windows-x64.exe"
+          $msi = "dist/release/$v/Metermark-$v.msi"
+          if (-not (Test-Path $exe)) { throw "no exe at $exe" }
+          # a missing MSI fails the MSI step below, after the console and installer steps have run
+          if (-not (Test-Path $msi)) { Write-Host "::warning::no msi at $msi — the WiX build failed, see above" }
+          $vi = (Get-Item $exe).VersionInfo
+          $vi | Format-List ProductName, FileDescription, CompanyName, FileVersion, ProductVersion
+          if (-not "$($vi.FileVersion)".StartsWith($v)) { throw "FileVersion '$($vi.FileVersion)' does not start with $v" }
+          if ("$($vi.ProductName) $($vi.FileDescription)" -notmatch "Metermark") { throw "the version resources do not name Metermark" }
+          Get-Content "dist/release/$v/metermark-windows-x64.exe.sha256"
+
+      - name: Local stand-in for a server answers the download routes
+        # a background process does not outlive its step on this runner, so every step that needs the
+        # server starts its own on a fresh port and stops it in a finally block
+        run: |
+          $p = Start-Process bun -ArgumentList "run", "scripts/serve-release.ts", "--dir", "dist/release/$env:VERSION", "--port", "8765" -PassThru -NoNewWindow -RedirectStandardOutput serve.log -RedirectStandardError serve.err
+          try {
+            Start-Sleep -Seconds 3
+            Get-Content serve.log
+            $m = Invoke-RestMethod http://127.0.0.1:8765/download/manifest.json
+            $m.assets.'windows-x64' | Format-List
+            if ($m.version -ne $env:VERSION) { throw "the stand-in claims version $($m.version)" }
+            $sum = (Invoke-WebRequest http://127.0.0.1:8765/download/metermark-windows-x64.sha256 -UseBasicParsing).Content
+            if ($sum -notmatch "^[0-9a-f]{64}  metermark-windows-x64\.exe") { throw "checksum route answered '$sum'" }
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+
+      - name: Console — version, help, status on a fresh profile
+        env:
+          METERMARK_ENDPOINT: ${{ env.CLOSED_ENDPOINT }}
+        run: |
+          $agentHome = Join-Path $env:LOCALAPPDATA "Metermark"
+          Remove-Item $agentHome -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path (Join-Path $agentHome "bin") -Force | Out-Null
+          Copy-Item "dist/release/$env:VERSION/metermark-windows-x64.exe" (Join-Path $agentHome "bin\metermark.exe")
+          $exe = Join-Path $agentHome "bin\metermark.exe"
+          "EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "AGENT_HOME=$agentHome" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $ver = (& $exe --version | Out-String).Trim()
+          if ($ver -ne $env:VERSION) { throw "--version printed '$ver', expected $env:VERSION" }
+          $help = & $exe --help | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "--help exited $LASTEXITCODE" }
+          if ($help -notmatch "metermark setup" -or $help -notmatch "uninstall") { throw "--help does not list the commands" }
+          $status = & $exe status --plain | Out-String
+          Write-Host $status
+          if ($LASTEXITCODE -ne 0) { throw "status exited $LASTEXITCODE" }
+          if ($status -notmatch "Not installed") { throw "status on a fresh profile should say the schedule is not installed" }
+          if ($status -match "`e\[") { throw "--plain output carries ANSI escapes" }
+
+      - name: Setup with nobody at a terminal explains and leaves
+        env:
+          METERMARK_ENDPOINT: ${{ env.CLOSED_ENDPOINT }}
+        run: |
+          # stdin and stdout are pipes here: no human can confirm a browser code, so setup must not start one
+          $out = $null | & $env:EXE setup --plain | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 2) { throw "setup without a terminal exited $code, expected 2 (not signed in)" }
+          if ($out -notmatch "needs a terminal") { throw "setup did not explain that a sign-in needs a terminal" }
+          # with a key, setup goes to the endpoint and reports it unreachable — quickly, exit 3
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $out = $null | & $env:EXE setup --plain --api-key mm_enroll_ci_0000000000000000 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 3) { throw "setup with a key and a closed endpoint exited $code, expected 3 (unreachable)" }
+          if ($sw.Elapsed.TotalSeconds -gt 60) { throw "setup took $($sw.Elapsed.TotalSeconds)s to give up" }
+          $global:LASTEXITCODE = 0  # the expected non-zero exits above are the assertion, not the step's verdict
+
+      - name: Schedule — the task, an idle run, the task fired for real, pause and resume
+        env:
+          METERMARK_ENDPOINT: ${{ env.CLOSED_ENDPOINT }}
+        run: |
+          $out = & $env:EXE schedule --plain | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "schedule exited $LASTEXITCODE" }
+          $q = schtasks /Query /TN "Metermark Agent" /V /FO LIST | Out-String
+          Write-Host $q
+          if ($q -notmatch "Repeat: Every:\s+(0:15:00|0 Hour\(s\), 15 Minute\(s\))") { throw "the task does not repeat every 15 minutes" }
+          if ($q -notmatch "Logon Mode:\s+Interactive only") { throw "the task is not a per-user interactive task" }
+          if ($q -notmatch "Task To Run:\s+conhost\.exe --headless") { throw "the task is not wrapped in conhost --headless" }
+          if ($q -notmatch [regex]::Escape("metermark.exe run")) { throw "the task does not run metermark.exe run" }
+          if ($q -notmatch "Scheduled Task State:\s+Enabled") { throw "the task is not enabled" }
+          # an empty machine: nothing to import, nothing to label, nothing to sync — no request, exit 0
+          $run = & $env:EXE run --plain | Out-String
+          Write-Host $run
+          if ($LASTEXITCODE -ne 0) { throw "run exited $LASTEXITCODE on an empty machine" }
+          if ($run -notmatch "no requests") { throw "an idle run should say it made no requests" }
+          $stateFile = Join-Path $env:AGENT_HOME "state.json"
+          $state = Get-Content $stateFile | ConvertFrom-Json
+          if (-not $state.idle -or $state.last_exit -ne 0) { throw "state.json does not record an idle exit-0 run" }
+          # the task itself, in the scheduler's context (none of this step's env: the real endpoint, still idle)
+          Remove-Item $stateFile -Force
+          schtasks /Run /TN "Metermark Agent"
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline -and -not (Test-Path $stateFile)) { Start-Sleep -Seconds 3 }
+          if (-not (Test-Path $stateFile)) {
+            schtasks /Query /TN "Metermark Agent" /V /FO LIST | Out-String | Write-Host
+            throw "the scheduled task did not run within 90 s (state.json missing)"
+          }
+          Start-Sleep -Seconds 5
+          $q = schtasks /Query /TN "Metermark Agent" /V /FO LIST | Out-String
+          Write-Host $q
+          $state = Get-Content $stateFile | ConvertFrom-Json
+          if ($state.last_exit -ne 0) { throw "the scheduled run exited $($state.last_exit)" }
+          if ($q -notmatch "Last Result:\s+0\s") { throw "Task Scheduler recorded a non-zero Last Result" }
+          Get-Content (Join-Path $env:AGENT_HOME "logs\agent.log") | Select-Object -Last 6
+          # pause / resume
+          & $env:EXE pause --plain | Out-String | Write-Host
+          if ((schtasks /Query /TN "Metermark Agent" /V /FO LIST | Out-String) -notmatch "Scheduled Task State:\s+Disabled") { throw "pause did not disable the task" }
+          $status = & $env:EXE status --plain | Out-String
+          if ($status -notmatch "Paused") { throw "status does not say Paused" }
+          & $env:EXE resume --plain | Out-String | Write-Host
+          if ((schtasks /Query /TN "Metermark Agent" /V /FO LIST | Out-String) -notmatch "Scheduled Task State:\s+Enabled") { throw "resume did not enable the task" }
+          $status = & $env:EXE status --plain | Out-String
+          Write-Host $status
+          if ($status -notmatch "Active" -or $status -notmatch "Task Scheduler") { throw "status does not show the task as active" }
+
+      - name: Registry policy shows as managed; HKLM wins over HKCU
+        env:
+          METERMARK_ENDPOINT: ${{ env.CLOSED_ENDPOINT }}
+        run: |
+          reg add "HKCU\SOFTWARE\Policies\Metermark" /v sync_interval_minutes /t REG_DWORD /d 30 /f
+          reg add "HKCU\SOFTWARE\Policies\Metermark" /v log_level /t REG_SZ /d debug /f
+          $status = & $env:EXE status --plain | Out-String
+          Write-Host $status
+          if ($status -notmatch "Managed by your organization") { throw "status does not show the managed configuration" }
+          if ($status -notmatch "sync_interval_minutes[^\r\n]*30") { throw "the HKCU value is not shown" }
+          if ($status -notmatch [regex]::Escape("HKCU\SOFTWARE\Policies\Metermark")) { throw "the source key is not shown" }
+          reg add "HKLM\SOFTWARE\Policies\Metermark" /v sync_interval_minutes /t REG_DWORD /d 45 /f
+          $status = & $env:EXE status --plain | Out-String
+          Write-Host $status
+          if ($status -notmatch "sync_interval_minutes[^\r\n]*45") { throw "the machine policy did not win over the user policy" }
+          if ($status -notmatch "log_level[^\r\n]*debug") { throw "a key only the user policy sets was lost" }
+          reg delete "HKLM\SOFTWARE\Policies\Metermark" /f
+          reg delete "HKCU\SOFTWARE\Policies\Metermark" /f
+          $status = & $env:EXE status --plain | Out-String
+          if ($status -match "Managed by your organization") { throw "managed values linger after the keys are gone" }
+
+      - name: Self-update moves the running .exe aside
+        run: |
+          # the local server claims the same bytes are version 9.9.9
+          $p = Start-Process bun -ArgumentList "run", "scripts/serve-release.ts", "--dir", "dist/release/$env:VERSION", "--port", "8766", "--version", "9.9.9" -PassThru -NoNewWindow -RedirectStandardOutput serve-9.log -RedirectStandardError serve-9.err
+          try {
+          Start-Sleep -Seconds 3
+          $env:METERMARK_ENDPOINT = "http://127.0.0.1:8766"
+          $out = & $env:EXE update --plain | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "update exited $LASTEXITCODE" }
+          if ($out -notmatch "9\.9\.9") { throw "update did not report the new version" }
+          if (-not (Test-Path "$env:EXE.old")) { throw "the running .exe was not moved aside to .old" }
+          if (Test-Path "$env:EXE.new") { throw "the download was left behind as .new" }
+          $ver = (& $env:EXE --version | Out-String).Trim()
+          if ($ver -ne $env:VERSION) { throw "the swapped-in build does not run ($ver)" }
+          # the next update replaces the leftover .old (the previous program has exited by now)
+          $out = & $env:EXE update --plain | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "the second update exited $LASTEXITCODE" }
+          if ($out -notmatch "9\.9\.9") { throw "the second update did not swap again" }
+          if (-not (Test-Path "$env:EXE.old") -or (Test-Path "$env:EXE.new")) { throw "the second swap left the wrong files behind" }
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+
+      - name: Uninstall removes the task and schedules the .exe removal
+        env:
+          METERMARK_ENDPOINT: ${{ env.CLOSED_ENDPOINT }}
+        run: |
+          $out = & $env:EXE uninstall --plain | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "uninstall exited $LASTEXITCODE" }
+          schtasks /Query /TN "Metermark Agent" 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "the scheduled task survived uninstall" }
+          # the .exe goes through a one-shot task ("Metermark Uninstall") that Task Scheduler runs after this process has exited
+          schtasks /Query /TN "Metermark Uninstall" /V /FO LIST | Out-String | Write-Host
+          $deadline = (Get-Date).AddSeconds(45)
+          while ((Get-Date) -lt $deadline -and (Test-Path $env:AGENT_HOME)) { Start-Sleep -Seconds 2 }
+          if (Test-Path $env:AGENT_HOME) {
+            Get-ChildItem -Recurse $env:AGENT_HOME | Out-String | Write-Host
+            schtasks /Query /TN "Metermark Uninstall" /V /FO LIST | Out-String | Write-Host
+            Get-ChildItem (Join-Path $env:TEMP "metermark-uninstall-*.ps1") -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "-- $($_.Name)"; Get-Content $_ | Write-Host }
+            throw "$env:AGENT_HOME is still there 45 s after uninstall"
+          }
+          # the sweeper deletes its own task and script once it has run
+          $deadline = (Get-Date).AddSeconds(20)
+          do { $gone = -not (schtasks /Query /TN "Metermark Uninstall" 2>$null); if (-not $gone) { Start-Sleep -Seconds 2 } } while (-not $gone -and (Get-Date) -lt $deadline)
+          if (-not $gone) { throw "the one-shot uninstall task did not delete itself" }
+          if (Get-ChildItem (Join-Path $env:TEMP "metermark-uninstall-*.ps1") -ErrorAction SilentlyContinue) { throw "the sweeper script was left behind in TEMP" }
+          $global:LASTEXITCODE = 0  # schtasks /Query on the deleted tasks exited non-zero on purpose
+
+      - name: Installer — parses, and the file form installs under Windows PowerShell 5.1
+        shell: powershell
+        env:
+          METERMARK_SITE: http://127.0.0.1:8767
+          METERMARK_NO_SETUP: "1"
+        run: |
+          $p = Start-Process bun -ArgumentList "run", "scripts/serve-release.ts", "--dir", "dist/release/$env:VERSION", "--port", "8767" -PassThru -NoNewWindow -RedirectStandardOutput serve-5.log -RedirectStandardError serve-5.err
+          try {
+          Start-Sleep -Seconds 3
+          $tokens = $null; $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path site/lib/install/install.ps1), [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { $errors | Format-List | Out-String | Write-Host; throw "install.ps1 does not parse" }
+          $ps1 = Get-Content -Raw site/lib/install/install.ps1
+          if ($ps1 -match '\$MyInvocation\.MyCommand\.Path') { throw "install.ps1 relies on MyInvocation, which irm | iex does not have" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File site/lib/install/install.ps1
+          if ($LASTEXITCODE -ne 0) { throw "the installer exited $LASTEXITCODE" }
+          $bin = Join-Path $env:LOCALAPPDATA "Metermark\bin\metermark.exe"
+          if (-not (Test-Path $bin)) { throw "the installer did not put metermark.exe at $bin" }
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          if (-not (($userPath -split ";") -contains (Split-Path $bin))) { throw "the installer did not add the bin folder to the user PATH" }
+          $ver = (& $bin --version | Out-String).Trim()
+          if ($ver -ne $env:VERSION) { throw "the installed build prints $ver" }
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+
+      - name: Installer — the irm | iex form under pwsh keeps the session alive; the setup hand-off cannot hang
+        env:
+          METERMARK_SITE: http://127.0.0.1:8768
+          METERMARK_NO_SETUP: "1"
+        run: |
+          $p = Start-Process bun -ArgumentList "run", "scripts/serve-release.ts", "--dir", "dist/release/$env:VERSION", "--port", "8768" -PassThru -NoNewWindow -RedirectStandardOutput serve-7.log -RedirectStandardError serve-7.err
+          try {
+          Start-Sleep -Seconds 3
+          $bin = Join-Path $env:LOCALAPPDATA "Metermark\bin\metermark.exe"
+          # what `irm <server>/install.ps1 | iex` does: the script body evaluated in this session
+          Invoke-Expression (Get-Content -Raw site/lib/install/install.ps1)
+          Write-Host "still-here-after-iex"
+          if (-not (Test-Path "$bin.old")) { throw "reinstalling over an existing exe should move it to .old" }
+          if (-not (Test-Path $bin)) { throw "no metermark.exe after the iex install" }
+          # setup handed off by the installer, with nobody at a terminal: the same explanation, no hang
+          Remove-Item Env:METERMARK_NO_SETUP
+          $env:METERMARK_ENDPOINT = $env:CLOSED_ENDPOINT
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $out = $null | powershell -NoProfile -ExecutionPolicy Bypass -File site/lib/install/install.ps1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 2) { throw "the installer's setup hand-off exited $code, expected 2" }
+          if ($out -notmatch "needs a terminal") { throw "the hand-off did not carry setup's explanation" }
+          if ($sw.Elapsed.TotalSeconds -gt 60) { throw "the installer took $($sw.Elapsed.TotalSeconds)s" }
+          & $bin uninstall --plain | Out-String | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "uninstall after the installer exited $LASTEXITCODE" }
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+
+      - name: MSI — silent install, Active Setup stub from %ProgramFiles%, silent uninstall
+        run: |
+          if (-not (Test-Path "dist/release/$env:VERSION/Metermark-$env:VERSION.msi")) { throw "no MSI was built; the WiX error is in the build step's output" }
+          $msi = Resolve-Path "dist/release/$env:VERSION/Metermark-$env:VERSION.msi"
+          $log = Join-Path $PWD "msi-install.log"
+          $p = Start-Process msiexec -ArgumentList "/i", "`"$msi`"", "/qn", "/l*v", "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log | Select-Object -Last 40; throw "msiexec /i exited $($p.ExitCode)" }
+          $exe = Join-Path $env:ProgramFiles "Metermark\metermark.exe"
+          if (-not (Test-Path $exe)) { throw "the MSI did not install $exe" }
+          $key = "HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\{92B56EB3-9531-4828-A49A-BB263E2C2DE7}"
+          $as = Get-ItemProperty $key
+          $as | Format-List StubPath, Version, IsInstalled
+          if ($as.StubPath -notmatch "metermark\.exe.*schedule") { throw "the Active Setup StubPath does not run metermark schedule" }
+          # Windows Installer directory properties end with a backslash, so the PATH entry is "C:\Program Files\Metermark\"
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          Write-Host "machine PATH entries naming Metermark: $(($machinePath -split ';') -match 'Metermark' -join ' | ')"
+          if (-not ((($machinePath -split ";") | ForEach-Object { $_.TrimEnd('\') }) -contains (Split-Path $exe))) { throw "the MSI did not put the program on the machine PATH" }
+          # what Active Setup runs at the user's next sign-in — from a path with a space in it
+          $out = & $exe schedule --plain | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "schedule from Program Files exited $LASTEXITCODE" }
+          $q = schtasks /Query /TN "Metermark Agent" /V /FO LIST | Out-String
+          Write-Host $q
+          if ($q -notmatch [regex]::Escape("`"$exe`" run")) { throw "the task command line does not quote the Program Files path" }
+          $env:METERMARK_ENDPOINT = $env:CLOSED_ENDPOINT
+          & $exe run --plain | Out-String | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "run from Program Files exited $LASTEXITCODE" }
+          schtasks /Delete /TN "Metermark Agent" /F
+          $log = Join-Path $PWD "msi-uninstall.log"
+          $p = Start-Process msiexec -ArgumentList "/x", "`"$msi`"", "/qn", "/l*v", "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log | Select-Object -Last 40; throw "msiexec /x exited $($p.ExitCode)" }
+          if (Test-Path $exe) { throw "$exe survived the uninstall" }
+          if (Test-Path $key) { throw "the Active Setup key survived the uninstall" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metermark-windows-x64
+          path: |
+            dist/release/${{ env.VERSION }}/metermark-windows-x64.exe
+            dist/release/${{ env.VERSION }}/metermark-windows-x64.exe.sha256
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metermark-windows-msi
+          path: |
+            dist/release/${{ env.VERSION }}/Metermark-${{ env.VERSION }}.msi
+            dist/release/${{ env.VERSION }}/Metermark-${{ env.VERSION }}.msi.sha256
+            dist/release/${{ env.VERSION }}/Package.wxs
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-windows-logs
+          path: |
+            serve*.log
+            serve*.err
+            msi-install.log
+            msi-uninstall.log
+          if-no-files-found: ignore
+          retention-days: 14
