@@ -7,7 +7,25 @@ export interface Price { input: number; cache_write_5m: number; cache_write_1h: 
 const P = (input: number, output: number, cacheRead?: number): Price => ({ input, cache_write_5m: input * 1.25, cache_write_1h: input * 2, cache_read: cacheRead ?? input * 0.1, output });
 const O = (input: number, cached: number, output: number): Price => ({ input, cache_write_5m: input, cache_write_1h: input, cache_read: cached, output });
 
+/** GPT-6 shape: cache writes cost 1.25× input for 30 minutes and 2.5× for 12 hours. */
+const G = (input: number, output: number, cached: number): Price => ({ ...P(input, output, cached), cache_write_1h: input * 2.5 });
+
 export const PRICES: Record<string, Price> = {
+  "gpt-6.3-astra": G(8, 40, 0.4),
+  "gpt-6.2-astra": G(8, 40, 0.4),
+  "gpt-6-astra": G(10, 50, 1),
+  "gpt-6.2-sol": G(2, 10, 0.1),
+  "gpt-6.1-sol": G(2, 10, 0.1),
+  "gpt-6-sol": G(2, 10, 0.2),
+  "gpt-6.1-terra": G(1, 5, 0.05),
+  "gpt-6-luna": G(0.1, 0.5, 0.01),
+  "claude-fable-5-2": P(8, 40, 0.2),
+  "claude-mythos-5-2": P(8, 40, 0.2),
+  "claude-opus-5-6": P(4, 20, 0.2),
+  "claude-opus-5-5": P(4, 20, 0.2),
+  "claude-sonnet-5-6": P(2, 10, 0.1),
+  "claude-sonnet-5-5": P(2, 10, 0.1),
+  "claude-haiku-5-5": P(0.1, 0.5, 0.01),
   "gpt-5.6-sol": O(4, 0.4, 20),
   "gpt-5.6-terra": O(2, 0.2, 12),
   "gpt-5.6-luna": O(0.2, 0.02, 1.2),
