@@ -63,6 +63,11 @@ const server = Bun.serve({
   port,
   fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === "/install" || url.pathname === "/install.ps1") { // what site/lib/install/serve.ts does
+      const script = url.pathname === "/install" ? "install.sh" : "install.ps1";
+      const text = readFileSync(join(import.meta.dir, "..", "site", "lib", "install", script), "utf8");
+      return new Response(text.replaceAll("__METERMARK_SITE__", origin), { headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
     if (url.pathname === "/download/manifest.json") {
       const assets: Partial<Record<Key, Asset>> = {};
       for (const k of files.keys()) assets[k] = asset(k);
