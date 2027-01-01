@@ -1,6 +1,6 @@
 {
   "name": "metermark",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Metermark — AI usage intelligence. Know what your AI spend buys.",
   "type": "module",
   "bin": {
